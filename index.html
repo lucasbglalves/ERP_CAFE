@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ERP Café - Compras</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>ERP Café</h1>
+      <p>Setor de Compras</p>
+    </div>
+    <div class="pill">Usuário: Comprador</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <button class="nav-btn active" data-screen="dashboard">Dashboard</button>
+      <button class="nav-btn" data-screen="solicitacoes">Solicitações</button>
+      <button class="nav-btn" data-screen="aprovacoes">Aprovações</button>
+      <button class="nav-btn" data-screen="cotacoes">Cotações</button>
+      <button class="nav-btn" data-screen="pedidos">Pedidos de Compra</button>
+      <button class="nav-btn" data-screen="recebimentos">Recebimentos</button>
+      <button class="nav-btn" data-screen="financeiro">Financeiro / Contas a Pagar</button>
+      <button class="nav-btn" data-screen="fornecedores">Fornecedores</button>
+    </aside>
+
+    <main class="content">
+      <section class="screen active" id="dashboard">
+        <h2>Visão Geral</h2>
+        <div class="cards">
+          <article class="card">
+            <h3>Solicitações pendentes</h3>
+            <p class="metric" id="mSolicitacoesPendentes">0</p>
+          </article>
+          <article class="card">
+            <h3>Em aprovação financeira</h3>
+            <p class="metric" id="mAprovacaoFinanceira">0</p>
+          </article>
+          <article class="card">
+            <h3>Cotações abertas</h3>
+            <p class="metric" id="mCotacoesAbertas">0</p>
+          </article>
+          <article class="card">
+            <h3>Pedidos em aberto</h3>
+            <p class="metric" id="mPedidosAbertos">0</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="screen" id="solicitacoes">
+        <h2>Solicitações de Compra</h2>
+        <form id="formSolicitacao" class="form-grid">
+          <input id="solSetor" placeholder="Setor solicitante" required />
+          <input id="solSolicitante" placeholder="Solicitante" required />
+          <input id="solProduto" placeholder="Produto / material" required />
+          <input id="solQuantidade" type="number" step="0.01" min="0.01" placeholder="Quantidade" required />
+          <textarea id="solJustificativa" placeholder="Justificativa da compra" required></textarea>
+          <button type="submit">Registrar solicitação</button>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Data</th>
+              <th>Setor</th>
+              <th>Produto</th>
+              <th>Quantidade</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbSolicitacoes"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="aprovacoes">
+        <h2>Fluxo de Aprovação</h2>
+        <p class="hint">Regra exemplo: compras acima de R$ 5.000 exigem aprovação financeira.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Sol.</th>
+              <th>Nível</th>
+              <th>Responsável</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbAprovacoes"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="cotacoes">
+        <h2>Cotações</h2>
+        <form id="formCotacao" class="form-grid">
+          <input id="cotSolicitacaoId" type="number" min="1" placeholder="ID da solicitação" required />
+          <input id="cotFornecedor" placeholder="Fornecedor" required />
+          <input id="cotPreco" type="number" step="0.01" min="0.01" placeholder="Preço unitário" required />
+          <input id="cotPrazo" type="number" min="1" placeholder="Prazo (dias)" required />
+          <button type="submit">Adicionar proposta</button>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Cotação</th>
+              <th>ID Sol.</th>
+              <th>Fornecedor</th>
+              <th>Preço</th>
+              <th>Prazo</th>
+              <th>Selecionar</th>
+            </tr>
+          </thead>
+          <tbody id="tbCotacoes"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="pedidos">
+        <h2>Pedidos de Compra</h2>
+        <button id="btnGerarPedidos">Gerar pedidos a partir das propostas selecionadas</button>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Pedido</th>
+              <th>Fornecedor</th>
+              <th>Data</th>
+              <th>Status</th>
+              <th>Valor</th>
+            </tr>
+          </thead>
+          <tbody id="tbPedidos"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="recebimentos">
+        <h2>Recebimentos / Entrada em Estoque</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Pedido</th>
+              <th>Fornecedor</th>
+              <th>Status Pedido</th>
+              <th>Conferência</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbRecebimentos"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="financeiro">
+        <h2>Integração com Contas a Pagar</h2>
+        <p class="hint">Ao receber e conferir pedido, título financeiro é criado automaticamente.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>ID Conta</th>
+              <th>ID Pedido</th>
+              <th>Fornecedor</th>
+              <th>Valor</th>
+              <th>Vencimento</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbFinanceiro"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="fornecedores">
+        <h2>Cadastro de Fornecedores</h2>
+        <form id="formFornecedor" class="form-grid">
+          <input id="forRazao" placeholder="Razão social" required />
+          <input id="forCnpj" placeholder="CNPJ" required />
+          <input id="forEmail" type="email" placeholder="E-mail" required />
+          <input id="forTelefone" placeholder="Telefone" required />
+          <button type="submit">Adicionar fornecedor</button>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Razão social</th>
+              <th>CNPJ</th>
+              <th>E-mail</th>
+              <th>Telefone</th>
+            </tr>
+          </thead>
+          <tbody id="tbFornecedores"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
