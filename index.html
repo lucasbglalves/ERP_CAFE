@@ -48,6 +48,16 @@
             <p class="metric" id="mPedidosAbertos">0</p>
           </article>
         </div>
+        <div class="dashboard-charts">
+          <article class="card chart-card">
+            <h3>Status Operacional</h3>
+            <canvas id="chartStatusBarras" aria-label="Gráfico de barras com status operacionais"></canvas>
+          </article>
+          <article class="card chart-card">
+            <h3>Distribuição por Status</h3>
+            <canvas id="chartStatusRosca" aria-label="Gráfico de rosca com distribuição de status"></canvas>
+          </article>
+        </div>
       </section>
 
       <section class="screen" id="solicitacoes">
@@ -55,7 +65,7 @@
         <form id="formSolicitacao" class="form-grid">
           <input id="solSetor" placeholder="Setor solicitante" required />
           <input id="solSolicitante" placeholder="Solicitante" required />
-          <input id="solProduto" placeholder="Produto / material" required />
+          <input id="solProduto" placeholder="Produto / Serviço" required />
           <input id="solQuantidade" type="number" step="0.01" min="0.01" placeholder="Quantidade" required />
           <textarea id="solJustificativa" placeholder="Justificativa da compra" required></textarea>
           <button type="submit">Registrar solicitação</button>
@@ -66,7 +76,7 @@
               <th>ID</th>
               <th>Data</th>
               <th>Setor</th>
-              <th>Produto</th>
+              <th>Produto/Serviço</th>
               <th>Quantidade</th>
               <th>Status</th>
             </tr>
@@ -192,6 +202,7 @@
     </main>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

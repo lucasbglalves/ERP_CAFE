@@ -47,6 +47,78 @@ function brl(valor) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+let chartStatusBarras;
+let chartStatusRosca;
+
+function obterDadosDashboard() {
+  return {
+    solicitacoesPendentes: state.solicitacoes.filter((s) => s.status === "PENDENTE").length,
+    aprovacaoFinanceira: state.aprovacoes.filter((a) => a.responsavel === "Financeiro" && a.status === "PENDENTE").length,
+    cotacoesAbertas: state.cotacoes.length,
+    pedidosAbertos: state.pedidos.filter((p) => p.status !== "RECEBIDO").length
+  };
+}
+
+function renderDashboardCharts(dados) {
+  if (typeof Chart === "undefined") return;
+
+  const labels = [
+    "Solicitações pendentes",
+    "Em aprovação financeira",
+    "Cotações abertas",
+    "Pedidos em aberto"
+  ];
+  const valores = [
+    dados.solicitacoesPendentes,
+    dados.aprovacaoFinanceira,
+    dados.cotacoesAbertas,
+    dados.pedidosAbertos
+  ];
+  const cores = ["#0f766e", "#0ea5e9", "#f59e0b", "#8b5cf6"];
+
+  const barrasEl = byId("chartStatusBarras");
+  const roscaEl = byId("chartStatusRosca");
+  if (!barrasEl || !roscaEl) return;
+
+  if (chartStatusBarras) chartStatusBarras.destroy();
+  if (chartStatusRosca) chartStatusRosca.destroy();
+
+  chartStatusBarras = new Chart(barrasEl, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Quantidade",
+        data: valores,
+        backgroundColor: cores,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+
+  chartStatusRosca = new Chart(roscaEl, {
+    type: "doughnut",
+    data: {
+      labels,
+      datasets: [{
+        data: valores,
+        backgroundColor: cores
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom" } }
+    }
+  });
+}
+
 function setupNav() {
   const buttons = document.querySelectorAll(".nav-btn");
   const screens = document.querySelectorAll(".screen");
@@ -61,10 +133,12 @@ function setupNav() {
 }
 
 function renderDashboard() {
-  byId("mSolicitacoesPendentes").textContent = state.solicitacoes.filter((s) => s.status === "PENDENTE").length;
-  byId("mAprovacaoFinanceira").textContent = state.aprovacoes.filter((a) => a.responsavel === "Financeiro" && a.status === "PENDENTE").length;
-  byId("mCotacoesAbertas").textContent = state.cotacoes.length;
-  byId("mPedidosAbertos").textContent = state.pedidos.filter((p) => p.status !== "RECEBIDO").length;
+  const dados = obterDadosDashboard();
+  byId("mSolicitacoesPendentes").textContent = dados.solicitacoesPendentes;
+  byId("mAprovacaoFinanceira").textContent = dados.aprovacaoFinanceira;
+  byId("mCotacoesAbertas").textContent = dados.cotacoesAbertas;
+  byId("mPedidosAbertos").textContent = dados.pedidosAbertos;
+  renderDashboardCharts(dados);
 }
 
 function renderSolicitacoes() {
