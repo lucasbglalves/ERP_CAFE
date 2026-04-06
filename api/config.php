@@ -107,3 +107,24 @@ function column_exists(PDO $pdo, string $table, string $column): bool {
   return (bool)$cache[$key];
 }
 
+function table_exists(PDO $pdo, string $table): bool {
+  static $cache = [];
+  $key = strtolower($table);
+  if (array_key_exists($key, $cache)) return (bool)$cache[$key];
+  $dbName = $pdo->query("SELECT DATABASE() as db")->fetch()['db'] ?? null;
+  if (!$dbName) return false;
+  $stmt = $pdo->prepare("SELECT COUNT(*) as c
+                           FROM information_schema.TABLES
+                          WHERE TABLE_SCHEMA = ?
+                            AND TABLE_NAME = ?");
+  $stmt->execute([$dbName, $table]);
+  $cache[$key] = ((int)($stmt->fetch()['c'] ?? 0)) > 0;
+  return (bool)$cache[$key];
+}
+
+function require_integration_key(): void {
+  // Modo simplificado para trabalhos acadêmicos:
+  // integração sem validação de chave para facilitar entre grupos.
+  return;
+}
+

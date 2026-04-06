@@ -41,6 +41,72 @@ try {
     json_response(['ok' => true]);
   }
 
+  // ---------- integração com estoque ----------
+  // Modelo pull: Estoque consulta eventos de Compras e faz ACK de processamento.
+  if ($method === 'GET' && $route === '/integracoes/estoque/eventos') {
+    require_integration_key();
+    $sinceId = isset($_GET['since_id']) ? (int)$_GET['since_id'] : 0;
+    $limit = isset($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 100;
+    $somentePendentes = !isset($_GET['pendentes']) || $_GET['pendentes'] !== '0';
+
+    $sql = "SELECT id_evento, origem, tipo, referencia, payload, criado_em, processado, processado_em
+              FROM integracao_eventos
+             WHERE id_evento > ?";
+    $params = [$sinceId];
+    if ($somentePendentes) {
+      $sql .= " AND processado = FALSE";
+    }
+    $sql .= " ORDER BY id_evento ASC LIMIT ?";
+    $params[] = $limit;
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+    json_response($rows);
+  }
+
+  if ($method === 'POST' && preg_match('#^/integracoes/estoque/eventos/(\d+)/ack$#', $route, $m)) {
+    require_integration_key();
+    $idEvento = (int)$m[1];
+    $stmt = $pdo->prepare("UPDATE integracao_eventos SET processado=TRUE, processado_em=NOW() WHERE id_evento=?");
+    $stmt->execute([$idEvento]);
+    json_response(['ok' => true]);
+  }
+
+  // Modelo push: Estoque envia retorno para Compras armazenar e consultar.
+  if ($method === 'POST' && $route === '/integracoes/estoque/retornos') {
+    require_integration_key();
+    if (!table_exists($pdo, 'integracao_estoque_retorno')) {
+      json_response(['error' => 'tabela de integração não existe; execute db/migrations.sql'], 400);
+    }
+    $b = read_json_body();
+    $tipo = strtoupper(trim((string)($b['tipo'] ?? '')));
+    $ref = trim((string)($b['referencia'] ?? ''));
+    $payload = $b['payload'] ?? null;
+    if ($tipo === '') json_response(['error' => 'tipo é obrigatório'], 400);
+
+    $stmt = $pdo->prepare("INSERT INTO integracao_estoque_retorno (tipo, referencia, payload) VALUES (?,?,?)");
+    $stmt->execute([$tipo, $ref !== '' ? $ref : null, json_encode($payload)]);
+    $idRet = (int)$pdo->lastInsertId();
+    evento('ESTOQUE_RETORNO_RECEBIDO', "id_retorno={$idRet}", ['id_retorno' => $idRet, 'tipo' => $tipo, 'referencia' => $ref]);
+    json_response(['id_retorno' => $idRet], 201);
+  }
+
+  if ($method === 'GET' && $route === '/integracoes/estoque/retornos') {
+    $u = require_user($pdo);
+    require_role($u, ['COMPRADOR', 'ADMIN', 'FINANCEIRO']);
+    if (!table_exists($pdo, 'integracao_estoque_retorno')) {
+      json_response([]);
+    }
+    $limit = isset($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 100;
+    $stmt = $pdo->prepare("SELECT id_retorno, tipo, referencia, payload, recebido_em
+                             FROM integracao_estoque_retorno
+                         ORDER BY id_retorno DESC
+                            LIMIT ?");
+    $stmt->execute([$limit]);
+    json_response($stmt->fetchAll());
+  }
+
   // ---------- setores ----------
   if ($method === 'GET' && $route === '/setores') {
     require_user($pdo);
@@ -295,11 +361,12 @@ try {
   if ($method === 'POST' && $route === '/solicitacoes') {
     $u = require_user($pdo);
     $b = read_json_body();
-    $idUsuario = (int)($b['id_usuario'] ?? 0);
-    $idSetor = (int)($b['id_setor'] ?? 0);
+    // Regra: solicitação sempre pertence ao usuário autenticado (qualquer setor pode solicitar).
+    $idUsuario = (int)($u['id_usuario'] ?? 0);
+    $idSetor = (int)($u['id_setor'] ?? 0);
     $just = $b['justificativa'] ?? null;
     $itens = $b['itens'] ?? null;
-    if ($idUsuario <= 0 || $idSetor <= 0) json_response(['error' => 'id_usuario e id_setor são obrigatórios'], 400);
+    if ($idUsuario <= 0 || $idSetor <= 0) json_response(['error' => 'usuário autenticado inválido para solicitação'], 400);
     if (!is_array($itens) || count($itens) === 0) json_response(['error' => 'itens é obrigatório'], 400);
 
     $pdo->beginTransaction();

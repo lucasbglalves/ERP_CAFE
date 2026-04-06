@@ -250,6 +250,15 @@ CREATE TABLE integracao_eventos (
     processado_em DATETIME
 );
 
+-- Retorno assíncrono do módulo de Estoque para Compras (consulta/histórico)
+CREATE TABLE integracao_estoque_retorno (
+    id_retorno BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tipo VARCHAR(60) NOT NULL,         -- ex: 'RECEBIMENTO_CONFERIDO', 'DIVERGENCIA_RECEBIMENTO'
+    referencia VARCHAR(80),            -- ex: 'id_pedido=12'
+    payload JSON,
+    recebido_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE auditoria_log (
     id_log BIGINT AUTO_INCREMENT PRIMARY KEY,
     entidade VARCHAR(50) NOT NULL,  -- ex: 'solicitacoes_compra'

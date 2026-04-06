@@ -9,7 +9,8 @@ const state = {
   aprovacoes: [],
   cotacoes: [],
   pedidos: [],
-  contasPagar: []
+  contasPagar: [],
+  integracaoEstoqueRetornos: []
 };
 
 const adminEdit = {
@@ -340,6 +341,20 @@ function renderFornecedores() {
     .join("");
 }
 
+function renderIntegracaoEstoque() {
+  const tb = byId("tbIntegracaoEstoque");
+  if (!tb) return;
+  tb.innerHTML = state.integracaoEstoqueRetornos.map((r) => `
+    <tr>
+      <td>${r.id_retorno}</td>
+      <td>${r.tipo}</td>
+      <td>${r.referencia ?? "-"}</td>
+      <td><code>${JSON.stringify(r.payload ?? {})}</code></td>
+      <td>${new Date(r.recebido_em).toLocaleString("pt-BR")}</td>
+    </tr>
+  `).join("");
+}
+
 function renderAdmin() {
   const setorById = new Map(state.setores.map((s) => [s.id_setor, s.nome]));
 
@@ -411,6 +426,7 @@ function rerender() {
   renderRecebimentos();
   renderFinanceiro();
   renderFornecedores();
+  renderIntegracaoEstoque();
   renderAdmin();
 }
 
@@ -451,7 +467,7 @@ window.cancelarSolicitacao = function cancelarSolicitacao(idSolicitacao) {
 };
 
 async function loadAll() {
-  const [setores, usuarios, produtos, fornecedores, solicitacoes, aprovacoes, cotacoes, pedidos, contas] = await Promise.all([
+  const [setores, usuarios, produtos, fornecedores, solicitacoes, aprovacoes, cotacoes, pedidos, contas, retornosEstoque] = await Promise.all([
     apiGet("/setores"),
     apiGet("/usuarios"),
     apiGet("/produtos"),
@@ -460,7 +476,8 @@ async function loadAll() {
     apiGet("/aprovacoes"),
     apiGet("/cotacoes"),
     apiGet("/pedidos"),
-    apiGet("/contas-pagar")
+    apiGet("/contas-pagar"),
+    apiGet("/integracoes/estoque/retornos?limit=100")
   ]);
   state.setores = setores;
   state.usuarios = usuarios;
@@ -471,6 +488,7 @@ async function loadAll() {
   state.cotacoes = cotacoes;
   state.pedidos = pedidos;
   state.contasPagar = contas;
+  state.integracaoEstoqueRetornos = retornosEstoque;
 
   // garante um usuário válido na sessão
   let current = Number(localStorage.getItem("currentUserId") ?? 0);
@@ -491,6 +509,21 @@ async function loadAll() {
   fillSelect(byId("cotProduto"), produtos, (p) => p.id_produto, (p) => `Produto: ${p.nome}`, "Selecione o produto");
   fillSelect(byId("cotFornecedor"), fornecedores, (f) => f.id_fornecedor, (f) => `Fornecedor: ${f.razao_social}`, "Selecione o fornecedor");
   fillSelect(byId("admUserSetor"), setores, (s) => s.id_setor, (s) => s.nome, "Setor do usuário");
+
+  // Solicitação sempre usa usuário logado e setor dele (evita inconsistência entre setores)
+  const currentUser = getCurrentUser();
+  if (currentUser) {
+    const solSetor = byId("solSetor");
+    const solSolicitante = byId("solSolicitante");
+    if (solSetor) {
+      solSetor.value = String(currentUser.id_setor);
+      solSetor.disabled = true;
+    }
+    if (solSolicitante) {
+      solSolicitante.value = String(currentUser.id_usuario);
+      solSolicitante.disabled = true;
+    }
+  }
 
   applyPermissions();
   rerender();
@@ -559,9 +592,12 @@ window.adminToggleFornecedor = function adminToggleFornecedor(id, ativo) {
 function setupForms() {
   byId("formSolicitacao").addEventListener("submit", (e) => {
     e.preventDefault();
+    const currentUser = getCurrentUser();
+    if (!currentUser) return alert("Selecione um usuário da sessão para criar a solicitação.");
     apiPost("/solicitacoes", {
-      id_setor: Number(byId("solSetor").value),
-      id_usuario: Number(byId("solSolicitante").value),
+      // backend já usa o usuário autenticado; enviado apenas para compatibilidade.
+      id_setor: Number(currentUser.id_setor),
+      id_usuario: Number(currentUser.id_usuario),
       justificativa: byId("solJustificativa").value,
       itens: [{
         id_produto: Number(byId("solProduto").value),
@@ -603,6 +639,9 @@ function setupForms() {
 
   byId("btnGerarPedidos").addEventListener("click", () => {
     apiPost("/pedidos/gerar", {}).then(loadAll).catch((err) => alert(String(err)));
+  });
+  byId("btnAtualizarRetornosEstoque")?.addEventListener("click", () => {
+    loadAll().catch((err) => alert(String(err)));
   });
 
   byId("btnEnviarFinanceiro")?.addEventListener("click", () => {

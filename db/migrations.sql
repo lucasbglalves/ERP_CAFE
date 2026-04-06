@@ -30,3 +30,12 @@ ALTER TABLE contas_pagar
   ADD COLUMN id_nota INT,
   ADD CONSTRAINT fk_contas_pagar_nota FOREIGN KEY (id_nota) REFERENCES notas_fiscais(id_nota);
 
+-- Integração assíncrona: retorno do Estoque para Compras
+CREATE TABLE IF NOT EXISTS integracao_estoque_retorno (
+  id_retorno BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tipo VARCHAR(60) NOT NULL,
+  referencia VARCHAR(80),
+  payload JSON,
+  recebido_em DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+

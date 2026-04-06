@@ -25,11 +25,12 @@
     <aside class="sidebar">
       <button class="nav-btn active" data-screen="dashboard">Dashboard</button>
       <button class="nav-btn" data-screen="solicitacoes">Solicitações</button>
-      <button class="nav-btn" data-screen="aprovacoes">Aprovações</button>
       <button class="nav-btn" data-screen="cotacoes">Cotações</button>
+      <button class="nav-btn" data-screen="aprovacoes">Aprovações</button>
       <button class="nav-btn" data-screen="pedidos">Pedidos de Compra</button>
       <button class="nav-btn" data-screen="recebimentos">Recebimentos</button>
       <button class="nav-btn" data-screen="financeiro">Financeiro / Contas a Pagar</button>
+      <button class="nav-btn" data-screen="integracao-estoque">Integração Estoque</button>
       <button class="nav-btn" data-screen="fornecedores">Fornecedores</button>
       <button class="nav-btn admin-only" data-screen="admin">Admin</button>
     </aside>
@@ -223,6 +224,26 @@
             </tr>
           </thead>
           <tbody id="tbFornecedores"></tbody>
+        </table>
+      </section>
+
+      <section class="screen" id="integracao-estoque">
+        <h2>Integração com Estoque</h2>
+        <p class="hint">Consulta de retornos enviados pelo módulo de Estoque (eventos recebidos por API).</p>
+        <div class="action-row" style="margin-bottom: 12px;">
+          <button id="btnAtualizarRetornosEstoque" type="button">Atualizar retornos</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Tipo</th>
+              <th>Referência</th>
+              <th>Payload</th>
+              <th>Recebido em</th>
+            </tr>
+          </thead>
+          <tbody id="tbIntegracaoEstoque"></tbody>
         </table>
       </section>
 

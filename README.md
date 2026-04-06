@@ -55,3 +55,27 @@ Os endpoints ficam em:
 ## Observação importante
 
 Para o front funcionar 100%, use o servidor PHP (`php -S`) para servir o `api/` e permitir as chamadas AJAX.
+
+## Integração com o grupo de Estoque
+
+O módulo de Compras já está pronto para integração bidirecional:
+
+> Modo simplificado para trabalho acadêmico: os endpoints abaixo não exigem chave.
+
+### 1) Estoque consome eventos de Compras (pull + ACK)
+
+- `GET /api/integracoes/estoque/eventos?since_id=0&limit=100&pendentes=1`
+- `POST /api/integracoes/estoque/eventos/{id}/ack`
+  - Marca evento como processado no lado Compras
+
+### 2) Estoque envia retornos para Compras (push)
+
+- `POST /api/integracoes/estoque/retornos`
+  - Body JSON exemplo:
+    - `{"tipo":"RECEBIMENTO_CONFERIDO","referencia":"id_pedido=12","payload":{"id_pedido":12,"status":"CONFERIDO","observacao":"Tudo ok"}}`
+
+### 3) Compras consulta retornos recebidos
+
+- `GET /api/integracoes/estoque/retornos?limit=100`
+  - Usa autenticação normal por usuário (`X-User-Id`)
+  - Também disponível na tela **Integração Estoque** da interface
