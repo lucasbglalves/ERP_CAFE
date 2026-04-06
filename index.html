@@ -12,7 +12,13 @@
       <h1>ERP Café</h1>
       <p>Setor de Compras</p>
     </div>
-    <div class="pill">Usuário: Comprador</div>
+    <div class="topbar-right">
+      <label class="inline">
+        Usuário:
+        <select id="usuarioSelect"></select>
+      </label>
+      <div class="pill" id="perfilPill">Sessão: -</div>
+    </div>
   </header>
 
   <div class="layout">
@@ -25,6 +31,7 @@
       <button class="nav-btn" data-screen="recebimentos">Recebimentos</button>
       <button class="nav-btn" data-screen="financeiro">Financeiro / Contas a Pagar</button>
       <button class="nav-btn" data-screen="fornecedores">Fornecedores</button>
+      <button class="nav-btn admin-only" data-screen="admin">Admin</button>
     </aside>
 
     <main class="content">
@@ -63,9 +70,9 @@
       <section class="screen" id="solicitacoes">
         <h2>Solicitações de Compra</h2>
         <form id="formSolicitacao" class="form-grid">
-          <input id="solSetor" placeholder="Setor solicitante" required />
-          <input id="solSolicitante" placeholder="Solicitante" required />
-          <input id="solProduto" placeholder="Produto / Serviço" required />
+          <select id="solSetor" required></select>
+          <select id="solSolicitante" required></select>
+          <select id="solProduto" required></select>
           <input id="solQuantidade" type="number" step="0.01" min="0.01" placeholder="Quantidade" required />
           <textarea id="solJustificativa" placeholder="Justificativa da compra" required></textarea>
           <button type="submit">Registrar solicitação</button>
@@ -79,6 +86,7 @@
               <th>Produto/Serviço</th>
               <th>Quantidade</th>
               <th>Status</th>
+              <th>Ações</th>
             </tr>
           </thead>
           <tbody id="tbSolicitacoes"></tbody>
@@ -87,7 +95,7 @@
 
       <section class="screen" id="aprovacoes">
         <h2>Fluxo de Aprovação</h2>
-        <p class="hint">Regra exemplo: compras acima de R$ 5.000 exigem aprovação financeira.</p>
+        <p class="hint">Regra: todas as compras devem passar pela aprovação de pagamento do Financeiro.</p>
         <table>
           <thead>
             <tr>
@@ -106,18 +114,24 @@
         <h2>Cotações</h2>
         <form id="formCotacao" class="form-grid">
           <input id="cotSolicitacaoId" type="number" min="1" placeholder="ID da solicitação" required />
-          <input id="cotFornecedor" placeholder="Fornecedor" required />
+          <select id="cotProduto" required></select>
+          <select id="cotFornecedor" required></select>
           <input id="cotPreco" type="number" step="0.01" min="0.01" placeholder="Preço unitário" required />
           <input id="cotPrazo" type="number" min="1" placeholder="Prazo (dias)" required />
           <button type="submit">Adicionar proposta</button>
         </form>
+        <div class="action-row" style="margin-bottom: 12px;">
+          <input id="cotEnviarSolicitacaoId" type="number" min="1" placeholder="ID da solicitação para enviar ao Financeiro" />
+          <button id="btnEnviarFinanceiro" type="button">Encaminhar para aprovação do Financeiro</button>
+        </div>
         <table>
           <thead>
             <tr>
-              <th>ID Cotação</th>
+              <th>ID Item</th>
               <th>ID Sol.</th>
+              <th>Produto</th>
               <th>Fornecedor</th>
-              <th>Preço</th>
+              <th>Preço unit.</th>
               <th>Prazo</th>
               <th>Selecionar</th>
             </tr>
@@ -161,12 +175,24 @@
 
       <section class="screen" id="financeiro">
         <h2>Integração com Contas a Pagar</h2>
-        <p class="hint">Ao receber e conferir pedido, título financeiro é criado automaticamente.</p>
+        <p class="hint">Padrão Brasil: título é gerado no lançamento da NF-e (após recebimento conferido) — 3-way match (Pedido × Recebimento × Nota).</p>
+        <h3>Lançar Nota Fiscal (NF-e)</h3>
+        <form id="formNotaFiscal" class="form-grid">
+          <input id="nfPedidoId" type="number" min="1" placeholder="ID do pedido" required />
+          <input id="nfNumero" placeholder="Número da NF" required />
+          <input id="nfChave" placeholder="Chave de acesso (44)" />
+          <input id="nfEmissao" type="date" required />
+          <input id="nfValor" type="number" step="0.01" min="0.01" placeholder="Valor total" required />
+          <input id="nfPdf" type="file" accept="application/pdf" />
+          <input id="nfXml" type="file" accept=".xml,application/xml,text/xml" />
+          <button type="submit">Lançar NF e gerar Contas a Pagar</button>
+        </form>
         <table>
           <thead>
             <tr>
               <th>ID Conta</th>
               <th>ID Pedido</th>
+              <th>ID Nota</th>
               <th>Fornecedor</th>
               <th>Valor</th>
               <th>Vencimento</th>
@@ -198,6 +224,97 @@
           </thead>
           <tbody id="tbFornecedores"></tbody>
         </table>
+      </section>
+
+      <section class="screen admin-only" id="admin">
+        <h2>Admin (Consulta)</h2>
+        <p class="hint">Visão administrativa para manter cadastros-base (Master Data) com auditoria e permissão.</p>
+
+        <div class="cards" style="margin-bottom: 12px;">
+          <article class="card">
+            <h3>Usuários</h3>
+            <p class="metric" id="mUsuarios">0</p>
+          </article>
+          <article class="card">
+            <h3>Produtos</h3>
+            <p class="metric" id="mProdutos">0</p>
+          </article>
+          <article class="card">
+            <h3>Fornecedores</h3>
+            <p class="metric" id="mFornecedores">0</p>
+          </article>
+          <article class="card">
+            <h3>Setores</h3>
+            <p class="metric" id="mSetores">0</p>
+          </article>
+        </div>
+
+        <div class="cards" style="grid-template-columns: 1fr 1fr;">
+          <article class="card">
+            <h3>Usuários</h3>
+            <form id="formAdminUsuario" class="form-grid" style="grid-template-columns: repeat(3, minmax(140px, 1fr)); margin-bottom: 10px;">
+              <input id="admUserNome" placeholder="Nome" required />
+              <input id="admUserEmail" placeholder="E-mail" required />
+              <input id="admUserSenha" placeholder="Senha (opcional)" />
+              <select id="admUserPerfil" required>
+                <option value="SOLICITANTE">SOLICITANTE</option>
+                <option value="APROVADOR">APROVADOR</option>
+                <option value="COMPRADOR">COMPRADOR</option>
+                <option value="FINANCEIRO">FINANCEIRO</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+              <select id="admUserSetor" required></select>
+              <label class="inline"><input type="checkbox" id="admUserAtivo" checked /> Ativo</label>
+              <button type="submit" class="small">Salvar</button>
+              <button type="button" class="small warn" id="admUserCancelar">Cancelar</button>
+            </form>
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Nome</th><th>Perfil</th><th>Setor</th><th>Ações</th></tr>
+              </thead>
+              <tbody id="tbAdminUsuarios"></tbody>
+            </table>
+          </article>
+          <article class="card">
+            <h3>Produtos</h3>
+            <form id="formAdminProduto" class="form-grid" style="grid-template-columns: repeat(3, minmax(140px, 1fr)); margin-bottom: 10px;">
+              <input id="admProdNome" placeholder="Nome" required />
+              <input id="admProdUnidade" placeholder="Unidade" />
+              <input id="admProdDescricao" placeholder="Descrição" />
+              <label class="inline"><input type="checkbox" id="admProdAtivo" checked /> Ativo</label>
+              <button type="submit" class="small">Salvar</button>
+              <button type="button" class="small warn" id="admProdCancelar">Cancelar</button>
+            </form>
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Nome</th><th>Unidade</th><th>Estoque</th><th>Ações</th></tr>
+              </thead>
+              <tbody id="tbAdminProdutos"></tbody>
+            </table>
+          </article>
+        </div>
+
+        <div class="cards" style="grid-template-columns: 1fr; margin-top: 12px;">
+          <article class="card">
+            <h3>Fornecedores</h3>
+            <form id="formAdminFornecedor" class="form-grid" style="grid-template-columns: repeat(4, minmax(140px, 1fr)); margin-bottom: 10px;">
+              <input id="admForRazao" placeholder="Razão social" required />
+              <input id="admForCnpj" placeholder="CNPJ" required />
+              <input id="admForEmail" placeholder="E-mail" />
+              <input id="admForTelefone" placeholder="Telefone" />
+              <input id="admForEndereco" placeholder="Endereço" style="grid-column: span 4;" />
+              <label class="inline"><input type="checkbox" id="admForAtivo" checked /> Ativo</label>
+              <button type="submit" class="small">Salvar</button>
+              <button type="button" class="small warn" id="admForCancelar">Cancelar</button>
+            </form>
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Razão social</th><th>CNPJ</th><th>Contato</th><th>Ativo</th><th>Ações</th></tr>
+              </thead>
+              <tbody id="tbAdminFornecedores"></tbody>
+            </table>
+          </article>
+        </div>
       </section>
     </main>
   </div>

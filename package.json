@@ -1,0 +1,27 @@
+{
+  "name": "erp",
+  "version": "1.0.0",
+  "description": "Protótipo inicial de interface para apresentação do fluxo completo de Compras:",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasbglalves/ERP_CAFE.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/lucasbglalves/ERP_CAFE/issues"
+  },
+  "homepage": "https://github.com/lucasbglalves/ERP_CAFE#readme",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.1",
+    "express": "^5.2.1",
+    "multer": "^2.1.1",
+    "mysql2": "^3.20.0"
+  }
+}

@@ -1,6 +1,6 @@
-# ERP Café - Módulo de Compras (Protótipo)
+# ERP Café - Módulo de Compras (Funcional - PHP + MySQL)
 
-Protótipo inicial de interface para apresentação do fluxo completo de Compras:
+Interface + API para fluxo completo de Compras (compatível com Estoque e Financeiro):
 
 - Solicitação de compra por qualquer setor
 - Aprovação (incluindo etapa financeira)
@@ -12,18 +12,46 @@ Protótipo inicial de interface para apresentação do fluxo completo de Compras
 
 ## Como executar
 
-Opção simples:
+### 1) Criar o banco no MySQL Workbench
+
+Execute o script:
+
+- `db/schema.sql`
+
+### 2) Configurar conexão do PHP com MySQL
+
+Defina as variáveis de ambiente (exemplos):
+
+- `DB_HOST=127.0.0.1`
+- `DB_PORT=3306`
+- `DB_NAME=erp_cafe`
+- `DB_USER=root`
+- `DB_PASSWORD=`
+
+No Windows, você pode setar no PowerShell antes de rodar o PHP:
+
+- `$env:DB_HOST="127.0.0.1"`
+- `$env:DB_USER="root"`
+- `$env:DB_PASSWORD=""`
+
+### 3) Rodar o servidor PHP
+
+Na raiz do projeto:
+
+- `php -S localhost:8000`
+
+Abra no navegador:
+
+- `http://localhost:8000`
+
+Os endpoints ficam em:
+
+- `http://localhost:8000/api/health`
+
+### Opção simples (apenas front)
 
 1. Abra o arquivo `index.html` no navegador.
 
-Opção com servidor local (recomendado):
-
-1. No terminal, na pasta do projeto, execute:
-   - `python -m http.server 5500`
-2. Acesse:
-   - `http://localhost:5500`
-
 ## Observação importante
 
-Esta versão é de demonstração (front-end com dados em memória).  
-Próximo passo é conectar à API e ao banco MySQL que você já modelou.
+Para o front funcionar 100%, use o servidor PHP (`php -S`) para servir o `api/` e permitir as chamadas AJAX.

@@ -1,42 +1,21 @@
+const API_BASE = "/api";
+
 const state = {
-  seq: { solicitacao: 3, aprovacao: 2, cotacao: 3, pedido: 1, conta: 1, fornecedor: 2 },
-  solicitacoes: [
-    {
-      id: 1,
-      data: new Date().toLocaleDateString("pt-BR"),
-      setor: "Produção",
-      solicitante: "Ana",
-      produto: "Saco de juta 60kg",
-      quantidade: 100,
-      justificativa: "Embalagem para lote safra abril",
-      status: "EM_APROVACAO"
-    },
-    {
-      id: 2,
-      data: new Date().toLocaleDateString("pt-BR"),
-      setor: "Estoque",
-      solicitante: "Carlos",
-      produto: "Etiqueta térmica",
-      quantidade: 50,
-      justificativa: "Reposição de etiquetas de expedição",
-      status: "PENDENTE"
-    }
-  ],
-  aprovacoes: [
-    { id: 1, solicitacaoId: 1, nivel: 1, responsavel: "Gestor Produção", status: "APROVADO" },
-    { id: 2, solicitacaoId: 1, nivel: 2, responsavel: "Financeiro", status: "PENDENTE" }
-  ],
-  cotacoes: [
-    { id: 1, solicitacaoId: 1, fornecedor: "Café Pack LTDA", preco: 9.8, prazo: 7, selecionado: false },
-    { id: 2, solicitacaoId: 1, fornecedor: "Juta Brasil", preco: 9.3, prazo: 10, selecionado: true },
-    { id: 3, solicitacaoId: 2, fornecedor: "Label Tech", preco: 18.2, prazo: 4, selecionado: false }
-  ],
+  setores: [],
+  usuarios: [],
+  produtos: [],
+  fornecedores: [],
+  solicitacoes: [],
+  aprovacoes: [],
+  cotacoes: [],
   pedidos: [],
-  contasPagar: [],
-  fornecedores: [
-    { id: 1, razao: "Juta Brasil Comércio", cnpj: "12.345.678/0001-99", email: "contato@juta.com", telefone: "(11) 3000-0001" },
-    { id: 2, razao: "Label Tech Suprimentos", cnpj: "22.222.222/0001-10", email: "vendas@label.com", telefone: "(31) 3555-9000" }
-  ]
+  contasPagar: []
+};
+
+const adminEdit = {
+  usuarioId: null,
+  produtoId: null,
+  fornecedorId: null
 };
 
 function byId(id) {
@@ -47,13 +26,99 @@ function brl(valor) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+async function apiGet(path) {
+  const r = await fetch(`${API_BASE}${path}`, { headers: authHeaders() });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function apiPost(path, body) {
+  const r = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(body ?? {})
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function apiPatch(path, body) {
+  const r = await fetch(`${API_BASE}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(body ?? {})
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function apiUpload(path, formData) {
+  const r = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { ...authHeaders() },
+    body: formData
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function authHeaders() {
+  const id = Number(localStorage.getItem("currentUserId") ?? 0);
+  return id > 0 ? { "X-User-Id": String(id) } : {};
+}
+
+function fillSelect(el, items, getValue, getLabel, placeholder, selectedValue = null) {
+  el.innerHTML = "";
+  const opt0 = document.createElement("option");
+  opt0.value = "";
+  opt0.textContent = placeholder;
+  opt0.disabled = true;
+  opt0.selected = selectedValue == null;
+  el.appendChild(opt0);
+  for (const it of items) {
+    const o = document.createElement("option");
+    o.value = String(getValue(it));
+    o.textContent = getLabel(it);
+    if (selectedValue != null && String(selectedValue) === o.value) o.selected = true;
+    el.appendChild(o);
+  }
+}
+
+function getCurrentUser() {
+  const id = Number(localStorage.getItem("currentUserId") ?? 0);
+  return state.usuarios.find((u) => u.id_usuario === id) ?? null;
+}
+
+function applyPermissions() {
+  const u = getCurrentUser();
+  const pill = byId("perfilPill");
+  if (pill) pill.textContent = u ? `Sessão: ${u.nome} (${u.perfil})` : "Sessão: -";
+
+  const isAdmin = u?.perfil === "ADMIN";
+  document.querySelectorAll(".admin-only").forEach((el) => {
+    el.style.display = isAdmin ? "" : "none";
+  });
+
+  // se não é admin e está na tela admin, volta pro dashboard
+  if (!isAdmin) {
+    const adminScreen = byId("admin");
+    if (adminScreen?.classList.contains("active")) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      byId("dashboard").classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".nav-btn[data-screen='dashboard']").forEach((b) => b.classList.add("active"));
+    }
+  }
+}
+
 let chartStatusBarras;
 let chartStatusRosca;
 
 function obterDadosDashboard() {
+  const usuarioById = new Map(state.usuarios.map((u) => [u.id_usuario, u]));
   return {
     solicitacoesPendentes: state.solicitacoes.filter((s) => s.status === "PENDENTE").length,
-    aprovacaoFinanceira: state.aprovacoes.filter((a) => a.responsavel === "Financeiro" && a.status === "PENDENTE").length,
+    aprovacaoFinanceira: state.aprovacoes.filter((a) => usuarioById.get(a.id_usuario)?.perfil === "FINANCEIRO" && a.status === "PENDENTE").length,
     cotacoesAbertas: state.cotacoes.length,
     pedidosAbertos: state.pedidos.filter((p) => p.status !== "RECEBIDO").length
   };
@@ -142,48 +207,73 @@ function renderDashboard() {
 }
 
 function renderSolicitacoes() {
+  const currentUser = getCurrentUser();
+  const isAdmin = currentUser?.perfil === "ADMIN";
   byId("tbSolicitacoes").innerHTML = state.solicitacoes
     .map((s) => `
       <tr>
-        <td>${s.id}</td>
-        <td>${s.data}</td>
-        <td>${s.setor}</td>
-        <td>${s.produto}</td>
-        <td>${s.quantidade}</td>
+        <td>${s.id_solicitacao}</td>
+        <td>${new Date(s.data_solicitacao).toLocaleString("pt-BR")}</td>
+        <td>${s.setor_nome}</td>
+        <td>${s.justificativa ?? "-"}</td>
+        <td>-</td>
         <td>${s.status}</td>
-      </tr>
-    `)
-    .join("");
-}
-
-function renderAprovacoes() {
-  byId("tbAprovacoes").innerHTML = state.aprovacoes
-    .map((a) => `
-      <tr>
-        <td>${a.solicitacaoId}</td>
-        <td>${a.nivel}</td>
-        <td>${a.responsavel}</td>
-        <td>${a.status}</td>
         <td class="action-row">
-          <button class="small ok" onclick="aprovar(${a.id})">Aprovar</button>
-          <button class="small warn" onclick="rejeitar(${a.id})">Rejeitar</button>
+          ${isAdmin
+            ? `<button class="small warn" onclick="cancelarSolicitacao(${s.id_solicitacao})">Cancelar</button>
+               <button class="small" onclick="excluirSolicitacao(${s.id_solicitacao})">Excluir (teste)</button>`
+            : "-"}
         </td>
       </tr>
     `)
     .join("");
 }
 
+function renderAprovacoes() {
+  const currentUser = getCurrentUser();
+  const canDecideFinanceiro = currentUser?.perfil === "FINANCEIRO" || currentUser?.perfil === "ADMIN";
+  const pendentes = state.aprovacoes.filter((a) => a.status === "PENDENTE");
+
+  byId("tbAprovacoes").innerHTML = state.aprovacoes
+    .map((a) => `
+      <tr>
+        <td>${a.id_solicitacao}</td>
+        <td>${a.nivel}</td>
+        <td>${a.usuario_nome}</td>
+        <td>${a.status}</td>
+        <td class="action-row">
+          ${canDecideFinanceiro && a.status === "PENDENTE"
+            ? `<button class="small ok" onclick="aprovar(${a.id_aprovacao})">Aprovar</button>
+               <button class="small warn" onclick="rejeitar(${a.id_aprovacao})">Rejeitar</button>`
+            : "-"}
+        </td>
+      </tr>
+    `)
+    .join("");
+
+  // feedback de UX: quando não houver pendentes, fica claro o motivo de não aparecer botão
+  const hint = document.querySelector("#aprovacoes .hint");
+  if (hint) {
+    if (pendentes.length === 0) {
+      hint.textContent = "Regra: todas as compras devem passar pela aprovação do Financeiro. No momento não há aprovações pendentes.";
+    } else {
+      hint.textContent = "Regra: todas as compras devem passar pela aprovação do Financeiro. Financeiro/Admin pode aprovar/rejeitar quando estiver PENDENTE.";
+    }
+  }
+}
+
 function renderCotacoes() {
   byId("tbCotacoes").innerHTML = state.cotacoes
     .map((c) => `
       <tr>
-        <td>${c.id}</td>
-        <td>${c.solicitacaoId}</td>
-        <td>${c.fornecedor}</td>
-        <td>${brl(c.preco)}</td>
-        <td>${c.prazo} dias</td>
+        <td>${c.id_item}</td>
+        <td>${c.id_solicitacao}</td>
+        <td>${c.produto_nome}</td>
+        <td>${c.fornecedor_nome}</td>
+        <td>${brl(Number(c.preco_unitario))}</td>
+        <td>${c.prazo_entrega} dias</td>
         <td>
-          <input type="checkbox" ${c.selecionado ? "checked" : ""} onchange="toggleSelecionado(${c.id}, this.checked)" />
+          <input type="checkbox" ${c.selecionado ? "checked" : ""} onchange="toggleSelecionado(${c.id_item}, this.checked)" />
         </td>
       </tr>
     `)
@@ -194,11 +284,11 @@ function renderPedidos() {
   byId("tbPedidos").innerHTML = state.pedidos
     .map((p) => `
       <tr>
-        <td>${p.id}</td>
-        <td>${p.fornecedor}</td>
-        <td>${p.data}</td>
+        <td>${p.id_pedido}</td>
+        <td>${p.fornecedor_nome}</td>
+        <td>${new Date(p.data_pedido).toLocaleString("pt-BR")}</td>
         <td>${p.status}</td>
-        <td>${brl(p.valor)}</td>
+        <td>${brl(Number(p.valor_total ?? 0))}</td>
       </tr>
     `)
     .join("");
@@ -208,12 +298,12 @@ function renderRecebimentos() {
   byId("tbRecebimentos").innerHTML = state.pedidos
     .map((p) => `
       <tr>
-        <td>${p.id}</td>
-        <td>${p.fornecedor}</td>
+        <td>${p.id_pedido}</td>
+        <td>${p.fornecedor_nome}</td>
         <td>${p.status}</td>
         <td>${p.status === "RECEBIDO" ? "CONFERIDO" : "PENDENTE"}</td>
         <td>
-          ${p.status !== "RECEBIDO" ? `<button class="small" onclick="receberPedido(${p.id})">Receber pedido</button>` : "-"}
+          ${p.status !== "RECEBIDO" ? `<button class="small" onclick="receberPedido(${p.id_pedido})">Receber pedido</button>` : "-"}
         </td>
       </tr>
     `)
@@ -224,11 +314,12 @@ function renderFinanceiro() {
   byId("tbFinanceiro").innerHTML = state.contasPagar
     .map((c) => `
       <tr>
-        <td>${c.id}</td>
-        <td>${c.pedidoId}</td>
-        <td>${c.fornecedor}</td>
-        <td>${brl(c.valor)}</td>
-        <td>${c.vencimento}</td>
+        <td>${c.id_conta}</td>
+        <td>${c.id_pedido}</td>
+        <td>${c.id_nota ?? "-"}</td>
+        <td>${c.fornecedor_nome}</td>
+        <td>${brl(Number(c.valor))}</td>
+        <td>${new Date(c.data_vencimento).toLocaleDateString("pt-BR")}</td>
         <td>${c.status}</td>
       </tr>
     `)
@@ -239,14 +330,76 @@ function renderFornecedores() {
   byId("tbFornecedores").innerHTML = state.fornecedores
     .map((f) => `
       <tr>
-        <td>${f.id}</td>
-        <td>${f.razao}</td>
+        <td>${f.id_fornecedor}</td>
+        <td>${f.razao_social}</td>
         <td>${f.cnpj}</td>
         <td>${f.email}</td>
         <td>${f.telefone}</td>
       </tr>
     `)
     .join("");
+}
+
+function renderAdmin() {
+  const setorById = new Map(state.setores.map((s) => [s.id_setor, s.nome]));
+
+  const mUsuarios = byId("mUsuarios");
+  const mProdutos = byId("mProdutos");
+  const mFornecedores = byId("mFornecedores");
+  const mSetores = byId("mSetores");
+  if (mUsuarios) mUsuarios.textContent = String(state.usuarios.length);
+  if (mProdutos) mProdutos.textContent = String(state.produtos.length);
+  if (mFornecedores) mFornecedores.textContent = String(state.fornecedores.length);
+  if (mSetores) mSetores.textContent = String(state.setores.length);
+
+  const tbU = byId("tbAdminUsuarios");
+  if (tbU) {
+    tbU.innerHTML = state.usuarios.map((u) => `
+      <tr>
+        <td>${u.id_usuario}</td>
+        <td>${u.nome}</td>
+        <td>${u.perfil}</td>
+        <td>${setorById.get(u.id_setor) ?? "-"}</td>
+        <td class="action-row">
+          <button class="small" onclick="adminEditarUsuario(${u.id_usuario})">Editar</button>
+          <button class="small ${u.ativo ? "warn" : "ok"}" onclick="adminToggleUsuario(${u.id_usuario}, ${u.ativo ? "false" : "true"})">${u.ativo ? "Inativar" : "Ativar"}</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  const tbP = byId("tbAdminProdutos");
+  if (tbP) {
+    tbP.innerHTML = state.produtos.map((p) => `
+      <tr>
+        <td>${p.id_produto}</td>
+        <td>${p.nome}</td>
+        <td>${p.unidade ?? "-"}</td>
+        <td>${Number(p.estoque_atual ?? 0).toLocaleString("pt-BR")}</td>
+        <td class="action-row">
+          <button class="small" onclick="adminEditarProduto(${p.id_produto})">Editar</button>
+          <button class="small ${p.ativo ? "warn" : "ok"}" onclick="adminToggleProduto(${p.id_produto}, ${p.ativo ? "false" : "true"})">${p.ativo ? "Inativar" : "Ativar"}</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  const tbF = byId("tbAdminFornecedores");
+  if (tbF) {
+    tbF.innerHTML = state.fornecedores.map((f) => `
+      <tr>
+        <td>${f.id_fornecedor}</td>
+        <td>${f.razao_social}</td>
+        <td>${f.cnpj}</td>
+        <td>${[f.email, f.telefone].filter(Boolean).join(" / ") || "-"}</td>
+        <td>${f.ativo ? "SIM" : "NÃO"}</td>
+        <td class="action-row">
+          <button class="small" onclick="adminEditarFornecedor(${f.id_fornecedor})">Editar</button>
+          <button class="small ${f.ativo ? "warn" : "ok"}" onclick="adminToggleFornecedor(${f.id_fornecedor}, ${f.ativo ? "false" : "true"})">${f.ativo ? "Inativar" : "Ativar"}</button>
+        </td>
+      </tr>
+    `).join("");
+  }
 }
 
 function rerender() {
@@ -258,116 +411,288 @@ function rerender() {
   renderRecebimentos();
   renderFinanceiro();
   renderFornecedores();
+  renderAdmin();
 }
 
 window.aprovar = function aprovar(idAprovacao) {
-  const aprovacao = state.aprovacoes.find((a) => a.id === idAprovacao);
-  if (!aprovacao) return;
-  aprovacao.status = "APROVADO";
-  const solicitacao = state.solicitacoes.find((s) => s.id === aprovacao.solicitacaoId);
-  if (solicitacao && aprovacao.responsavel === "Financeiro") {
-    solicitacao.status = "APROVADA";
-  }
-  rerender();
+  apiPatch(`/aprovacoes/${idAprovacao}`, { status: "APROVADO" }).then(loadAll).catch((err) => alert(String(err)));
 };
 
 window.rejeitar = function rejeitar(idAprovacao) {
-  const aprovacao = state.aprovacoes.find((a) => a.id === idAprovacao);
-  if (!aprovacao) return;
-  aprovacao.status = "REJEITADO";
-  const solicitacao = state.solicitacoes.find((s) => s.id === aprovacao.solicitacaoId);
-  if (solicitacao) solicitacao.status = "REJEITADA";
-  rerender();
+  apiPatch(`/aprovacoes/${idAprovacao}`, { status: "REJEITADO" }).then(loadAll).catch((err) => alert(String(err)));
 };
 
-window.toggleSelecionado = function toggleSelecionado(idCotacao, checked) {
-  const cotacao = state.cotacoes.find((c) => c.id === idCotacao);
-  if (!cotacao) return;
-  cotacao.selecionado = checked;
-  rerender();
+window.toggleSelecionado = function toggleSelecionado(idCotacaoItem, checked) {
+  apiPatch(`/cotacao-itens/${idCotacaoItem}`, { selecionado: checked }).then(loadAll).catch((err) => alert(String(err)));
 };
 
 window.receberPedido = function receberPedido(idPedido) {
-  const pedido = state.pedidos.find((p) => p.id === idPedido);
-  if (!pedido) return;
-  pedido.status = "RECEBIDO";
+  apiPost(`/pedidos/${idPedido}/receber`, { conferido_por: 0, status: "CONFERIDO" }).then(loadAll).catch((err) => alert(String(err)));
+};
 
-  const vencimento = new Date();
-  vencimento.setDate(vencimento.getDate() + 30);
-  state.contasPagar.push({
-    id: ++state.seq.conta,
-    pedidoId: pedido.id,
-    fornecedor: pedido.fornecedor,
-    valor: pedido.valor,
-    vencimento: vencimento.toLocaleDateString("pt-BR"),
-    status: "PENDENTE"
-  });
+window.excluirSolicitacao = function excluirSolicitacao(idSolicitacao) {
+  const ok = confirm(`Excluir a solicitação #${idSolicitacao}?\n\nIsso removerá aprovações e cotações relacionadas.`);
+  if (!ok) return;
+  fetch(`${API_BASE}/solicitacoes/${idSolicitacao}`, { method: "DELETE", headers: authHeaders() })
+    .then(async (r) => {
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    })
+    .then(() => loadAll())
+    .catch((e) => alert(String(e)));
+};
+
+window.cancelarSolicitacao = function cancelarSolicitacao(idSolicitacao) {
+  const motivo = prompt(`Cancelar a solicitação #${idSolicitacao}.\n\nMotivo (obrigatório):`);
+  if (!motivo || motivo.trim() === "") return;
+  apiPost(`/solicitacoes/${idSolicitacao}/cancelar`, { motivo: motivo.trim() })
+    .then(loadAll)
+    .catch((e) => alert(String(e)));
+};
+
+async function loadAll() {
+  const [setores, usuarios, produtos, fornecedores, solicitacoes, aprovacoes, cotacoes, pedidos, contas] = await Promise.all([
+    apiGet("/setores"),
+    apiGet("/usuarios"),
+    apiGet("/produtos"),
+    apiGet("/fornecedores"),
+    apiGet("/solicitacoes"),
+    apiGet("/aprovacoes"),
+    apiGet("/cotacoes"),
+    apiGet("/pedidos"),
+    apiGet("/contas-pagar")
+  ]);
+  state.setores = setores;
+  state.usuarios = usuarios;
+  state.produtos = produtos;
+  state.fornecedores = fornecedores;
+  state.solicitacoes = solicitacoes;
+  state.aprovacoes = aprovacoes;
+  state.cotacoes = cotacoes;
+  state.pedidos = pedidos;
+  state.contasPagar = contas;
+
+  // garante um usuário válido na sessão
+  let current = Number(localStorage.getItem("currentUserId") ?? 0);
+  if (!usuarios.some((u) => u.id_usuario === current)) {
+    current = usuarios[0]?.id_usuario ?? 0;
+    if (current > 0) localStorage.setItem("currentUserId", String(current));
+  }
+
+  fillSelect(byId("usuarioSelect"), usuarios, (u) => u.id_usuario, (u) => `${u.nome} (${u.perfil})`, "Selecione o usuário", current || null);
+  const usuarioSelect = byId("usuarioSelect");
+  if (usuarioSelect) {
+    if (current > 0) usuarioSelect.value = String(current);
+  }
+
+  fillSelect(byId("solSetor"), setores, (s) => s.id_setor, (s) => `Setor: ${s.nome}`, "Selecione o setor");
+  fillSelect(byId("solSolicitante"), usuarios, (u) => u.id_usuario, (u) => `Solicitante: ${u.nome}`, "Selecione o solicitante");
+  fillSelect(byId("solProduto"), produtos, (p) => p.id_produto, (p) => `Produto: ${p.nome}`, "Selecione o produto");
+  fillSelect(byId("cotProduto"), produtos, (p) => p.id_produto, (p) => `Produto: ${p.nome}`, "Selecione o produto");
+  fillSelect(byId("cotFornecedor"), fornecedores, (f) => f.id_fornecedor, (f) => `Fornecedor: ${f.razao_social}`, "Selecione o fornecedor");
+  fillSelect(byId("admUserSetor"), setores, (s) => s.id_setor, (s) => s.nome, "Setor do usuário");
+
+  applyPermissions();
   rerender();
+}
+
+function resetAdminForms() {
+  adminEdit.usuarioId = null;
+  adminEdit.produtoId = null;
+  adminEdit.fornecedorId = null;
+
+  byId("formAdminUsuario")?.reset();
+  byId("formAdminProduto")?.reset();
+  byId("formAdminFornecedor")?.reset();
+
+  const a1 = byId("admUserAtivo"); if (a1) a1.checked = true;
+  const a2 = byId("admProdAtivo"); if (a2) a2.checked = true;
+  const a3 = byId("admForAtivo"); if (a3) a3.checked = true;
+}
+
+window.adminEditarUsuario = function adminEditarUsuario(id) {
+  const u = state.usuarios.find((x) => x.id_usuario === id);
+  if (!u) return;
+  adminEdit.usuarioId = id;
+  byId("admUserNome").value = u.nome ?? "";
+  byId("admUserEmail").value = u.email ?? "";
+  byId("admUserSenha").value = "";
+  byId("admUserPerfil").value = u.perfil ?? "SOLICITANTE";
+  byId("admUserSetor").value = String(u.id_setor ?? "");
+  byId("admUserAtivo").checked = !!u.ativo;
+};
+
+window.adminToggleUsuario = function adminToggleUsuario(id, ativo) {
+  apiPatch(`/usuarios/${id}`, { ativo }).then(loadAll).catch((e) => alert(String(e)));
+};
+
+window.adminEditarProduto = function adminEditarProduto(id) {
+  const p = state.produtos.find((x) => x.id_produto === id);
+  if (!p) return;
+  adminEdit.produtoId = id;
+  byId("admProdNome").value = p.nome ?? "";
+  byId("admProdUnidade").value = p.unidade ?? "";
+  byId("admProdDescricao").value = p.descricao ?? "";
+  byId("admProdAtivo").checked = !!p.ativo;
+};
+
+window.adminToggleProduto = function adminToggleProduto(id, ativo) {
+  apiPatch(`/produtos/${id}`, { ativo }).then(loadAll).catch((e) => alert(String(e)));
+};
+
+window.adminEditarFornecedor = function adminEditarFornecedor(id) {
+  const f = state.fornecedores.find((x) => x.id_fornecedor === id);
+  if (!f) return;
+  adminEdit.fornecedorId = id;
+  byId("admForRazao").value = f.razao_social ?? "";
+  byId("admForCnpj").value = f.cnpj ?? "";
+  byId("admForEmail").value = f.email ?? "";
+  byId("admForTelefone").value = f.telefone ?? "";
+  byId("admForEndereco").value = f.endereco ?? "";
+  byId("admForAtivo").checked = !!f.ativo;
+};
+
+window.adminToggleFornecedor = function adminToggleFornecedor(id, ativo) {
+  apiPatch(`/fornecedores/${id}`, { ativo }).then(loadAll).catch((e) => alert(String(e)));
 };
 
 function setupForms() {
   byId("formSolicitacao").addEventListener("submit", (e) => {
     e.preventDefault();
-    const nova = {
-      id: ++state.seq.solicitacao,
-      data: new Date().toLocaleDateString("pt-BR"),
-      setor: byId("solSetor").value,
-      solicitante: byId("solSolicitante").value,
-      produto: byId("solProduto").value,
-      quantidade: Number(byId("solQuantidade").value),
+    apiPost("/solicitacoes", {
+      id_setor: Number(byId("solSetor").value),
+      id_usuario: Number(byId("solSolicitante").value),
       justificativa: byId("solJustificativa").value,
-      status: "PENDENTE"
-    };
-    state.solicitacoes.push(nova);
-    byId("formSolicitacao").reset();
-    rerender();
+      itens: [{
+        id_produto: Number(byId("solProduto").value),
+        quantidade: Number(byId("solQuantidade").value),
+        observacao: null
+      }]
+    }).then(() => {
+      byId("formSolicitacao").reset();
+      loadAll();
+    }).catch((err) => alert(String(err)));
   });
 
   byId("formCotacao").addEventListener("submit", (e) => {
     e.preventDefault();
-    state.cotacoes.push({
-      id: ++state.seq.cotacao,
-      solicitacaoId: Number(byId("cotSolicitacaoId").value),
-      fornecedor: byId("cotFornecedor").value,
-      preco: Number(byId("cotPreco").value),
-      prazo: Number(byId("cotPrazo").value),
-      selecionado: false
-    });
-    byId("formCotacao").reset();
-    rerender();
+    apiPost("/cotacoes/propostas", {
+      id_solicitacao: Number(byId("cotSolicitacaoId").value),
+      id_produto: Number(byId("cotProduto").value),
+      id_fornecedor: Number(byId("cotFornecedor").value),
+      preco_unitario: Number(byId("cotPreco").value),
+      prazo_entrega: Number(byId("cotPrazo").value)
+    }).then(() => {
+      byId("formCotacao").reset();
+      loadAll();
+    }).catch((err) => alert(String(err)));
   });
 
   byId("formFornecedor").addEventListener("submit", (e) => {
     e.preventDefault();
-    state.fornecedores.push({
-      id: ++state.seq.fornecedor,
-      razao: byId("forRazao").value,
+    apiPost("/fornecedores", {
+      razao_social: byId("forRazao").value,
       cnpj: byId("forCnpj").value,
       email: byId("forEmail").value,
       telefone: byId("forTelefone").value
-    });
-    byId("formFornecedor").reset();
-    rerender();
+    }).then(() => {
+      byId("formFornecedor").reset();
+      loadAll();
+    }).catch((err) => alert(String(err)));
   });
 
   byId("btnGerarPedidos").addEventListener("click", () => {
-    const selecionadas = state.cotacoes.filter((c) => c.selecionado);
-    selecionadas.forEach((c) => {
-      state.pedidos.push({
-        id: ++state.seq.pedido,
-        fornecedor: c.fornecedor,
-        data: new Date().toLocaleDateString("pt-BR"),
-        status: "ENVIADO",
-        valor: c.preco * 100
-      });
-      const solicitacao = state.solicitacoes.find((s) => s.id === c.solicitacaoId);
-      if (solicitacao) solicitacao.status = "CONCLUIDA";
-    });
-    state.cotacoes = state.cotacoes.filter((c) => !c.selecionado);
-    rerender();
+    apiPost("/pedidos/gerar", {}).then(loadAll).catch((err) => alert(String(err)));
+  });
+
+  byId("btnEnviarFinanceiro")?.addEventListener("click", () => {
+    const id = Number(byId("cotEnviarSolicitacaoId").value || 0);
+    if (!id) return alert("Informe o ID da solicitação.");
+    apiPost(`/solicitacoes/${id}/enviar-financeiro`, {}).then(loadAll).catch((e) => alert(String(e)));
+  });
+
+  byId("formNotaFiscal")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pedidoId = Number(byId("nfPedidoId").value || 0);
+    if (!pedidoId) return alert("Informe o ID do pedido.");
+    const fd = new FormData();
+    fd.append("numero_nota", byId("nfNumero").value);
+    fd.append("chave_acesso", byId("nfChave").value);
+    fd.append("data_emissao", byId("nfEmissao").value);
+    fd.append("valor_total", byId("nfValor").value);
+    const pdf = byId("nfPdf").files?.[0];
+    const xml = byId("nfXml").files?.[0];
+    if (pdf) fd.append("pdf", pdf);
+    if (xml) fd.append("xml", xml);
+    apiUpload(`/pedidos/${pedidoId}/notas-fiscais`, fd)
+      .then(() => { byId("formNotaFiscal").reset(); loadAll(); })
+      .catch((err) => alert(String(err)));
+  });
+
+  // Admin CRUD
+  byId("admUserCancelar")?.addEventListener("click", resetAdminForms);
+  byId("admProdCancelar")?.addEventListener("click", resetAdminForms);
+  byId("admForCancelar")?.addEventListener("click", resetAdminForms);
+
+  byId("formAdminUsuario")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const body = {
+      nome: byId("admUserNome").value,
+      email: byId("admUserEmail").value,
+      senha: byId("admUserSenha").value || undefined,
+      perfil: byId("admUserPerfil").value,
+      id_setor: Number(byId("admUserSetor").value),
+      ativo: byId("admUserAtivo").checked
+    };
+    const p = adminEdit.usuarioId
+      ? apiPatch(`/usuarios/${adminEdit.usuarioId}`, body)
+      : apiPost("/usuarios", body);
+    p.then(() => { resetAdminForms(); return loadAll(); }).catch((err) => alert(String(err)));
+  });
+
+  byId("formAdminProduto")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const body = {
+      nome: byId("admProdNome").value,
+      unidade: byId("admProdUnidade").value || null,
+      descricao: byId("admProdDescricao").value || null,
+      ativo: byId("admProdAtivo").checked
+    };
+    const p = adminEdit.produtoId
+      ? apiPatch(`/produtos/${adminEdit.produtoId}`, body)
+      : apiPost("/produtos", body);
+    p.then(() => { resetAdminForms(); return loadAll(); }).catch((err) => alert(String(err)));
+  });
+
+  byId("formAdminFornecedor")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const body = {
+      razao_social: byId("admForRazao").value,
+      cnpj: byId("admForCnpj").value,
+      email: byId("admForEmail").value || null,
+      telefone: byId("admForTelefone").value || null,
+      endereco: byId("admForEndereco").value || null,
+      ativo: byId("admForAtivo").checked
+    };
+    const p = adminEdit.fornecedorId
+      ? apiPatch(`/fornecedores/${adminEdit.fornecedorId}`, body)
+      : apiPost("/fornecedores", body);
+    p.then(() => { resetAdminForms(); return loadAll(); }).catch((err) => alert(String(err)));
   });
 }
 
 setupNav();
 setupForms();
-rerender();
+
+const usuarioSelect = byId("usuarioSelect");
+if (usuarioSelect) {
+  usuarioSelect.addEventListener("change", () => {
+    const id = Number(usuarioSelect.value ?? 0);
+    if (id > 0) localStorage.setItem("currentUserId", String(id));
+    loadAll().catch((err) => alert("Erro ao carregar API/banco: " + String(err)));
+  });
+}
+
+// Default: Admin (id 5) se existir no seed; senão, resolve via loadAll().
+if (!localStorage.getItem("currentUserId")) localStorage.setItem("currentUserId", "5");
+loadAll().catch((err) => alert("Erro ao carregar API/banco: " + String(err)));
